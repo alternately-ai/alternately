@@ -1,0 +1,129 @@
+{
+  "specVersion": 1,
+  "id": "job-order-validation-rules",
+  "archetype": "process-automation",
+  "need": {
+    "summary": "Validate incoming web orders against our credit and stock rules before they reach the ERP, and route the exceptions to a named queue instead of failing silently.",
+    "context": "Today every order lands in the ERP and finance unpicks the bad ones by hand, roughly 40 a week. Process automation was chosen as the archetype because the rules are stated, so conformance is decidable: the truth table either holds or it does not."
+  },
+  "price": {
+    "amount": 48000,
+    "currency": "SEK"
+  },
+  "optionalComponents": [
+    {
+      "id": "oc-dashboard",
+      "statement": "A read-only exception dashboard showing the last 30 days of routed exceptions by rule.",
+      "price": {
+        "amount": 12000,
+        "currency": "SEK"
+      }
+    },
+    {
+      "id": "oc-second-market",
+      "statement": "Extend the same rules to the Norwegian market, including its separate credit limits.",
+      "price": {
+        "amount": 19000,
+        "currency": "SEK"
+      }
+    }
+  ],
+  "conformance": [
+    {
+      "id": "c-truth-table",
+      "statement": "Every row of the agreed credit and stock truth table produces the documented decision.",
+      "critical": true,
+      "check": {
+        "kind": "json-equals",
+        "path": "results/truth-table.json",
+        "pointer": "summary/mismatches",
+        "equals": 0
+      }
+    },
+    {
+      "id": "c-edge-cases",
+      "statement": "All 24 agreed edge cases are exercised and none regresses.",
+      "critical": true,
+      "check": {
+        "kind": "json-count",
+        "path": "results/truth-table.json",
+        "pointer": "edgeCases",
+        "min": 24
+      }
+    },
+    {
+      "id": "c-exception-routing",
+      "statement": "An order failing any rule is routed to the exception queue and never written to the ERP.",
+      "critical": true,
+      "check": {
+        "kind": "json-equals",
+        "path": "results/routing.json",
+        "pointer": "leakedToErp",
+        "equals": 0
+      }
+    },
+    {
+      "id": "c-audit-trail",
+      "statement": "Every decision writes an audit record naming the rule that decided it.",
+      "check": {
+        "kind": "json-equals",
+        "path": "results/routing.json",
+        "pointer": "decisionsWithoutAuditRecord",
+        "equals": 0
+      }
+    },
+    {
+      "id": "c-no-secrets",
+      "statement": "No credential or connection string appears anywhere in the delivered source.",
+      "critical": true,
+      "check": {
+        "kind": "file-matches",
+        "path": "src/config.js",
+        "pattern": "(password|secret|api[_-]?key|connectionstring)\\s*[:=]\\s*['\"][^'\"]+['\"]",
+        "expect": "no-match"
+      }
+    },
+    {
+      "id": "c-runbook",
+      "statement": "A runbook is delivered that names the owner, the audit trail location and how to stop the automation.",
+      "check": {
+        "kind": "file-exists",
+        "path": "docs/RUNBOOK.md"
+      }
+    }
+  ],
+  "fitness": [
+    {
+      "statement": "That these are the right credit and stock rules for the business.",
+      "note": "The buyer wrote the truth table. The platform verifies the build matches it; it does not and cannot verify that the table encodes the policy the business actually wants."
+    },
+    {
+      "statement": "That automating this reduces the 40 manual unpicks a week rather than moving the work to the exception queue.",
+      "note": "Outcome, not conformance. Measurable only after live running, and not warranted."
+    },
+    {
+      "statement": "That finance will adopt the exception queue.",
+      "note": "Adoption is a human judgement and is often what a buyer means by success. Explicitly the buyer's risk."
+    }
+  ],
+  "releasePolicy": {
+    "deliveryDays": 21,
+    "disputeWindowDays": 7,
+    "timeoutReleaseDays": 14,
+    "reRunAtBidderCost": true
+  },
+  "valueContract": {
+    "metric": "manual order unpicks per week",
+    "category": "capacity-unlocked",
+    "direction": "decrease",
+    "baseline": {
+      "value": 40,
+      "measuredAt": 1795132800000
+    },
+    "unitValue": 350,
+    "currency": "SEK",
+    "attributionShare": 0.5,
+    "measurementWindowDays": 30,
+    "agreedAt": 1795564800000
+  }
+}

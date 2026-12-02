@@ -1,0 +1,413 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://alternately.ai/schema/job-spec.schema.json",
+  "title": "Brokerage job specification",
+  "description": "A fixed-price job specification. The spec IS the product: the bidder's whole contractual obligation is conformance to the criteria in `conformance`, which must be machine-decidable. Fitness of the spec to the buyer's actual problem is the buyer's risk and is recorded in `fitness` so that it is explicit rather than implied.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "specVersion",
+    "id",
+    "archetype",
+    "need",
+    "price",
+    "conformance",
+    "fitness",
+    "releasePolicy"
+  ],
+  "properties": {
+    "specVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^job-[0-9a-z-]{4,64}$"
+    },
+    "archetype": {
+      "description": "Drives admission. Archetypes climb from supervised to audited on their measured record, so only admitted ones may be auctioned.",
+      "enum": [
+        "process-automation",
+        "data-integration",
+        "document-extraction",
+        "pricing-or-scoring",
+        "customer-facing-feature",
+        "migration-and-cleanup",
+        "internal-agent",
+        "reporting-and-analytics"
+      ]
+    },
+    "need": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "summary"
+      ],
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 20
+        },
+        "context": {
+          "type": "string"
+        }
+      }
+    },
+    "price": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "amount",
+        "currency"
+      ],
+      "properties": {
+        "amount": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        }
+      },
+      "description": "The buyer's CEILING: the most they will pay, typically the proposal they already hold. Bids above it are rejected; the price actually paid is set by the auction."
+    },
+    "optionalComponents": {
+      "description": "Priced extras agreed up front. Scope divergence is bought, never negotiated mid-delivery, because scope change during acceptance is a known dispute trigger.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "statement",
+          "price"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string"
+          },
+          "price": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "amount",
+              "currency"
+            ],
+            "properties": {
+              "amount": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "conformance": {
+      "description": "What the bidder is obliged to deliver. Every criterion must be decidable by the harness with no human. A criterion that needs a human belongs in `fitness`, not here.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/criterion"
+      }
+    },
+    "fitness": {
+      "description": "Explicitly NOT warranted: judgements about whether the spec is the right spec. Recorded so the buyer sees what they carry. May be empty only when the buyer has waived it in writing.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "statement"
+        ],
+        "properties": {
+          "statement": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "releasePolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "deliveryDays",
+        "disputeWindowDays",
+        "timeoutReleaseDays"
+      ],
+      "properties": {
+        "deliveryDays": {
+          "description": "The days the winning bidder has to deliver, counted from the award. Missed, the award is voided, the buyer is refunded and the bidder's stake goes to the buyer.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 365
+        },
+        "disputeWindowDays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "timeoutReleaseDays": {
+          "description": "Buyer silence must not be a free option. After this many days of no buyer action the escrow releases.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "reRunAtBidderCost": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "valueContract": {
+      "description": "Optional, and for the record only. It measures whether the deal gave the buyer value: the change in one metric against a baseline frozen before this contract was agreed, with the attribution share agreed before delivery. It earns the platform nothing. The platform's only charge is one small transaction fee when the deal completes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric",
+        "category",
+        "direction",
+        "baseline",
+        "unitValue",
+        "currency",
+        "attributionShare",
+        "measurementWindowDays",
+        "agreedAt"
+      ],
+      "properties": {
+        "metric": {
+          "type": "string",
+          "minLength": 5
+        },
+        "category": {
+          "enum": [
+            "realised-cash-savings",
+            "avoided-future-cost",
+            "capacity-unlocked",
+            "incremental-gross-margin",
+            "risk-adjusted-avoided-loss"
+          ]
+        },
+        "direction": {
+          "enum": [
+            "decrease",
+            "increase"
+          ]
+        },
+        "baseline": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "measuredAt"
+          ],
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "measuredAt": {
+              "type": "integer",
+              "description": "Unix ms. Must not be later than agreedAt."
+            }
+          }
+        },
+        "unitValue": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "attributionShare": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "measurementWindowDays": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "agreedAt": {
+          "type": "integer",
+          "description": "Unix ms. Must be before delivery."
+        }
+      }
+    }
+  },
+  "definitions": {
+    "criterion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "statement",
+        "check"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^c-[0-9a-z-]{2,48}$"
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 10
+        },
+        "critical": {
+          "description": "A failing critical criterion rejects the delivery outright and is never waivable.",
+          "type": "boolean",
+          "default": false
+        },
+        "check": {
+          "$ref": "#/definitions/check"
+        }
+      }
+    },
+    "check": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "file-exists"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ]
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "file-matches"
+            },
+            "path": {
+              "type": "string"
+            },
+            "pattern": {
+              "type": "string"
+            },
+            "expect": {
+              "enum": [
+                "match",
+                "no-match"
+              ],
+              "default": "match"
+            }
+          },
+          "required": [
+            "kind",
+            "path",
+            "pattern"
+          ]
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "json-equals"
+            },
+            "path": {
+              "type": "string"
+            },
+            "pointer": {
+              "description": "Slash-separated path into the JSON document, e.g. totals/orderCount",
+              "type": "string"
+            },
+            "equals": {}
+          },
+          "required": [
+            "kind",
+            "path",
+            "pointer",
+            "equals"
+          ]
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "json-count"
+            },
+            "path": {
+              "type": "string"
+            },
+            "pointer": {
+              "type": "string"
+            },
+            "min": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "path",
+            "pointer"
+          ]
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "command-exit-zero"
+            },
+            "command": {
+              "type": "string"
+            },
+            "cwd": {
+              "type": "string"
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 600000
+            }
+          },
+          "required": [
+            "kind",
+            "command"
+          ]
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "manual"
+            },
+            "why": {
+              "description": "Why no machine can decide this. A spec carrying one of these cannot auto-release.",
+              "type": "string",
+              "minLength": 10
+            }
+          },
+          "required": [
+            "kind",
+            "why"
+          ]
+        }
+      ]
+    }
+  }
+}
