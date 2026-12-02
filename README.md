@@ -38,6 +38,11 @@ Add the MCP server to any MCP client:
 
 Then ask your agent to validate a spec, or to check your delivery folder against one before you hand it in.
 
+Or connect without installing anything: the same server is hosted at `https://alternately.ai/mcp`
+(Streamable HTTP, no sign-in) and listed in the official MCP Registry as `ai.alternately/alternately`.
+The hosted server reads no files, so it offers `validate_spec` and `how_it_works`; run it locally to
+check your own delivery.
+
 ## More
 
 https://alternately.ai

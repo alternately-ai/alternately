@@ -59,16 +59,27 @@ const TOOLS = [
   },
 ];
 
-function getSpec(args) {
+const HOSTED_TOOLS = TOOLS.filter(t => t.name !== 'check_delivery').map(t => (t.name !== 'validate_spec' ? t : Object.assign({}, t, {
+  description: 'Check whether a job spec would be admitted to an Alternately auction: structural errors, how many conformance criteria a machine can decide, and the rung the job starts on. Pass the spec as an object.',
+  inputSchema: { type: 'object', properties: { spec: TOOLS[0].inputSchema.properties.spec }, required: ['spec'] },
+})));
+
+function getSpec(args, { hosted = false } = {}) {
   if (args && args.spec && typeof args.spec === 'object') return args.spec;
+  if (hosted) throw new Error('give spec as an object: the hosted server reads no files');
   if (args && typeof args.specPath === 'string') return specLib.loadSpec(path.resolve(args.specPath));
   throw new Error('give spec (an object) or specPath (a file)');
 }
 
-function callTool(name, args) {
+function callTool(name, args, { hosted = false } = {}) {
+  if (hosted && !HOSTED_TOOLS.some(t => t.name === name)) {
+    const e = new Error(`unknown tool: ${name}` + (name === 'check_delivery'
+      ? ' (it checks a folder on your own machine: run the server locally, see github.com/alternately-ai/alternately)' : ''));
+    e.code = -32602; throw e;
+  }
   if (name === 'how_it_works') return RULES;
   if (name === 'validate_spec') {
-    const spec = getSpec(args);
+    const spec = getSpec(args, { hosted });
     const a = specLib.admit(spec);
     return JSON.stringify({ admitted: a.admitted, rung: a.rung, reasons: a.reasons, decidability: a.decidability }, null, 2);
   }
@@ -91,8 +102,8 @@ function callTool(name, args) {
   const e = new Error(`unknown tool: ${name}`); e.code = -32602; throw e;
 }
 
-function handle(msg) {
-  const { id, method, params } = msg;
+function handle(msg, { hosted = false } = {}) {
+  const { id, method, params } = msg || {};
   const isRequest = id !== undefined && id !== null;
   try {
     if (method === 'initialize') {
@@ -104,10 +115,10 @@ function handle(msg) {
       } };
     }
     if (method === 'ping') return isRequest && { jsonrpc: '2.0', id, result: {} };
-    if (method === 'tools/list') return isRequest && { jsonrpc: '2.0', id, result: { tools: TOOLS } };
+    if (method === 'tools/list') return isRequest && { jsonrpc: '2.0', id, result: { tools: hosted ? HOSTED_TOOLS : TOOLS } };
     if (method === 'tools/call') {
       try {
-        const text = callTool(params && params.name, (params && params.arguments) || {});
+        const text = callTool(params && params.name, (params && params.arguments) || {}, { hosted });
         return isRequest && { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }], isError: false } };
       } catch (e) {
         if (e.code === -32602) return isRequest && { jsonrpc: '2.0', id, error: { code: -32602, message: e.message } };
@@ -135,4 +146,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { handle, TOOLS, RULES };
+module.exports = { handle, TOOLS, HOSTED_TOOLS, RULES };
